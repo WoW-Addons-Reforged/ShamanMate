@@ -96,26 +96,49 @@ function ShamanMate:ShouldShowBars()
 	return true
 end
 
-function ShamanMate:GetActiveSetTable()
+function ShamanMate:GetSetTable(setName)
 	local p = self.db.profile
 	p.sets = p.sets or {}
-	local setName = p.activeSet or "Solo"
-	if type(p.sets[setName]) ~= "table" then
-		p.sets[setName] = {}
+	local target = setName or p.activeSet or "Solo"
+	if type(p.sets[target]) ~= "table" then
+		p.sets[target] = {}
 	end
-	return p.sets[setName], setName
+	return p.sets[target], target
+end
+
+function ShamanMate:GetActiveSetTable()
+	return self:GetSetTable(self.db.profile.activeSet or "Solo")
 end
 
 function ShamanMate:SelectTotemSet(setName)
 	if not self.db or not self.db.profile then return end
-	if not self.db.profile.sets[setName] then return end
+	if not setName or setName == "" then return end
+	self:GetSetTable(setName)
 	self.db.profile.activeSet = setName
 	if ns.TotemBar and ns.TotemBar.ApplyActiveSet then
 		ns.TotemBar:ApplyActiveSet()
 	end
+	if ns.TotemBar and ns.TotemBar.Layout then
+		ns.TotemBar:Layout()
+	end
 	if ns.ConfigWindow and ns.ConfigWindow.RefreshFooter then
 		ns.ConfigWindow:RefreshFooter()
 	end
+	LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
+end
+
+function ShamanMate:SaveCurrentBarToSet(setName)
+	local tbl, target = self:GetSetTable(setName)
+	if ns.TotemBar and ns.TotemBar.GetCurrentSlotSpells then
+		local cur = ns.TotemBar:GetCurrentSlotSpells()
+		for slot = 1, 4 do
+			if cur[slot] ~= nil then
+				tbl[slot] = cur[slot]
+			end
+		end
+	end
+	self:Print(L["set_saved_msg"]:format(target))
+	self:RefreshAllBars()
 	LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
 end
 
@@ -274,19 +297,68 @@ function ShamanMate_OnAddonCompartmentLeave()
 end
 
 local function BuildTotemChoices(slot)
-	local choices = {}
+	local choices = {
+		[0] = "|cff888894" .. L["set_slot_empty"] .. "|r",
+	}
 	local known = SpellData.GetKnownTotems(slot)
-	if #known > 0 then
-		for _, t in ipairs(known) do
-			choices[t.id] = t.name
-		end
-	else
+	local knownNames = {}
+	for _, t in ipairs(known) do
+		choices[t.id] = t.name
+		if t.name then knownNames[t.name] = true end
+	end
+	if #known == 0 then
 		for _, entry in ipairs(SpellData.TOTEMS[slot] or {}) do
 			local name = Compat.GetSpellName(entry.id)
-			if name then choices[entry.id] = name end
+			if name and not knownNames[name] then
+				choices[entry.id] = "|cff777784" .. name .. " (" .. L["set_not_learned"] .. ")|r"
+			end
 		end
 	end
 	return choices
+end
+
+local function ResolveTotemChoice(slot, savedID)
+	if savedID == 0 then return 0 end
+	local choices = BuildTotemChoices(slot)
+	if savedID and choices[savedID] then
+		return savedID
+	end
+	if savedID then
+		local savedName = Compat.GetSpellName(savedID)
+		if savedName then
+			for id in pairs(choices) do
+				if id ~= 0 and Compat.GetSpellName(id) == savedName then
+					return id
+				end
+			end
+		end
+	end
+	local known = SpellData.GetKnownTotems(slot)
+	if known[1] then
+		return known[1].id
+	end
+	return savedID or 0
+end
+
+local function FormatSetsOverview()
+	local order = { "Solo", "Dungeon", "Raid", "PvP" }
+	local active = (ShamanMate.db and ShamanMate.db.profile and ShamanMate.db.profile.activeSet) or "Solo"
+	local lines = {}
+	for _, setName in ipairs(order) do
+		local tbl = ShamanMate:GetSetTable(setName)
+		local names = {}
+		for slot = 1, 4 do
+			local sid = tbl[slot]
+			if sid and sid ~= 0 then
+				names[#names + 1] = Compat.GetSpellName(sid) or ("#" .. tostring(sid))
+			else
+				names[#names + 1] = "-"
+			end
+		end
+		local prefix = (setName == active) and "|cffffd100► " or "|cff9999a8  "
+		lines[#lines + 1] = prefix .. setName .. ":|r " .. table.concat(names, "  •  ")
+	end
+	return table.concat(lines, "\n")
 end
 
 local function BuildImbueChoices()
@@ -577,11 +649,19 @@ function ShamanMate:BuildOptions()
 							activeSet = {
 								order = 1,
 								type = "select",
-								width = 1.5,
+								width = 1.2,
 								name = L["activeSet"],
 								values = { Solo = "Solo", Dungeon = "Dungeon", Raid = "Raid", PvP = "PvP" },
 								get = function() return self.db.profile.activeSet or "Solo" end,
 								set = function(_, v) self:SelectTotemSet(v) end,
+							},
+							saveCurrentBar = {
+								order = 2,
+								type = "execute",
+								width = 1.6,
+								name = L["set_save_bar_btn"],
+								desc = L["set_save_bar_desc"],
+								func = function() self:SaveCurrentBarToSet(self.db.profile.activeSet or "Solo") end,
 							},
 						},
 					},
@@ -597,10 +677,11 @@ function ShamanMate:BuildOptions()
 								width = 1.4,
 								name = "|cffff6b24" .. L["element_fire"] .. "|r",
 								values = function() return BuildTotemChoices(SpellData.SLOT_FIRE) end,
-								get = function() return self:GetActiveSetTable()[SpellData.SLOT_FIRE] end,
+								get = function() return ResolveTotemChoice(SpellData.SLOT_FIRE, self:GetActiveSetTable()[SpellData.SLOT_FIRE]) end,
 								set = function(_, v)
 									self:GetActiveSetTable()[SpellData.SLOT_FIRE] = v
 									self:RefreshAllBars()
+									LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
 								end,
 							},
 							earth = {
@@ -609,10 +690,11 @@ function ShamanMate:BuildOptions()
 								width = 1.4,
 								name = "|cffc78f3d" .. L["element_earth"] .. "|r",
 								values = function() return BuildTotemChoices(SpellData.SLOT_EARTH) end,
-								get = function() return self:GetActiveSetTable()[SpellData.SLOT_EARTH] end,
+								get = function() return ResolveTotemChoice(SpellData.SLOT_EARTH, self:GetActiveSetTable()[SpellData.SLOT_EARTH]) end,
 								set = function(_, v)
 									self:GetActiveSetTable()[SpellData.SLOT_EARTH] = v
 									self:RefreshAllBars()
+									LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
 								end,
 							},
 							water = {
@@ -621,10 +703,11 @@ function ShamanMate:BuildOptions()
 								width = 1.4,
 								name = "|cff389eff" .. L["element_water"] .. "|r",
 								values = function() return BuildTotemChoices(SpellData.SLOT_WATER) end,
-								get = function() return self:GetActiveSetTable()[SpellData.SLOT_WATER] end,
+								get = function() return ResolveTotemChoice(SpellData.SLOT_WATER, self:GetActiveSetTable()[SpellData.SLOT_WATER]) end,
 								set = function(_, v)
 									self:GetActiveSetTable()[SpellData.SLOT_WATER] = v
 									self:RefreshAllBars()
+									LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
 								end,
 							},
 							air = {
@@ -633,11 +716,26 @@ function ShamanMate:BuildOptions()
 								width = 1.4,
 								name = "|cff73e0ff" .. L["element_air"] .. "|r",
 								values = function() return BuildTotemChoices(SpellData.SLOT_AIR) end,
-								get = function() return self:GetActiveSetTable()[SpellData.SLOT_AIR] end,
+								get = function() return ResolveTotemChoice(SpellData.SLOT_AIR, self:GetActiveSetTable()[SpellData.SLOT_AIR]) end,
 								set = function(_, v)
 									self:GetActiveSetTable()[SpellData.SLOT_AIR] = v
 									self:RefreshAllBars()
+									LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
 								end,
+							},
+						},
+					},
+					overview = {
+						order = 3,
+						type = "group",
+						inline = true,
+						name = L["section_sets_overview"],
+						args = {
+							summary = {
+								order = 1,
+								type = "description",
+								fontSize = "medium",
+								name = FormatSetsOverview,
 							},
 						},
 					},

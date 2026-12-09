@@ -75,6 +75,24 @@ local function ScheduleFlyoutHide(btn)
 	end
 end
 
+local function UpdateCastSetMacro()
+	if not castSetButton or InCombatLockdown() then return end
+	local seq = {}
+	for _, elem in ipairs(SpellData.ELEMENTS) do
+		local btn = slotButtons[elem.slot]
+		if btn and btn.hasKnownTotem and btn.spellName and btn.spellName ~= "" then
+			seq[#seq + 1] = btn.spellName
+		end
+	end
+	if #seq > 0 then
+		castSetButton:SetAttribute("type", "macro")
+		castSetButton:SetAttribute("macrotext", "/castsequence reset=8 " .. table.concat(seq, ", "))
+	else
+		castSetButton:SetAttribute("type", nil)
+		castSetButton:SetAttribute("macrotext", nil)
+	end
+end
+
 local function CycleSlotTotem(btn, delta)
 	if InCombatLockdown() or not btn then return end
 	local known = SpellData.GetKnownTotems(btn.slot)
@@ -92,6 +110,7 @@ local function CycleSlotTotem(btn, delta)
 	if nextTotem then
 		ShamanMate:GetActiveSetTable()[btn.slot] = nextTotem.id
 		SetSlotSpell(btn, nextTotem.id)
+		UpdateCastSetMacro()
 		if btn.flyoutFrame and btn.flyoutFrame:IsShown() then
 			-- Refresh golden highlight on flyout buttons
 			for _, fb in ipairs(btn.flyoutFrame.buttons) do
@@ -100,6 +119,8 @@ local function CycleSlotTotem(btn, delta)
 				end
 			end
 		end
+		local reg = LibStub("AceConfigRegistry-3.0", true)
+		if reg then reg:NotifyChange("ShamanMate Options") end
 	end
 end
 
@@ -224,11 +245,14 @@ local function BuildFlyoutForSlot(btn)
 			if not InCombatLockdown() then
 				ShamanMate:GetActiveSetTable()[btn.slot] = totem.id
 				SetSlotSpell(btn, totem.id)
+				UpdateCastSetMacro()
 				if mode == "ALWAYS" then
 					BuildFlyoutForSlot(btn)
 				else
 					ff:Hide()
 				end
+				local reg = LibStub("AceConfigRegistry-3.0", true)
+				if reg then reg:NotifyChange("ShamanMate Options") end
 			end
 		end)
 		fb:SetScript("OnEnter", function(self)
@@ -340,6 +364,17 @@ local function CreateSlotButton(parent, elem)
 	return btn
 end
 
+function TotemBar:GetCurrentSlotSpells()
+	local out = {}
+	for _, elem in ipairs(SpellData.ELEMENTS) do
+		local btn = slotButtons[elem.slot]
+		if btn and btn.hasKnownTotem and btn.spellID then
+			out[elem.slot] = btn.spellID
+		end
+	end
+	return out
+end
+
 function TotemBar:ApplyActiveSet()
 	if InCombatLockdown() then
 		pendingRebuild = true
@@ -350,9 +385,9 @@ function TotemBar:ApplyActiveSet()
 		local btn = slotButtons[elem.slot]
 		if btn then
 			local known = SpellData.GetKnownTotems(elem.slot)
-			btn.hasKnownTotem = (#known > 0)
-			local chosenID = nil
 			local savedID = activeSet[elem.slot]
+			btn.hasKnownTotem = (#known > 0) and (savedID ~= 0)
+			local chosenID = nil
 			if btn.hasKnownTotem then
 				if savedID then
 					local savedName = Compat.GetSpellName(savedID)
@@ -367,7 +402,7 @@ function TotemBar:ApplyActiveSet()
 					chosenID = known[1].id
 				end
 			elseif ShamanMate.testMode then
-				chosenID = savedID or (SpellData.TOTEMS[elem.slot][1] and SpellData.TOTEMS[elem.slot][1].id)
+				chosenID = (savedID and savedID ~= 0) and savedID or (SpellData.TOTEMS[elem.slot][1] and SpellData.TOTEMS[elem.slot][1].id)
 			end
 			SetSlotSpell(btn, chosenID)
 			BuildFlyoutForSlot(btn)
@@ -376,22 +411,7 @@ function TotemBar:ApplyActiveSet()
 	if setButton and setButton.label then
 		setButton.label:SetText(string.sub(setName or "Solo", 1, 4))
 	end
-	if castSetButton then
-		local seq = {}
-		for _, elem in ipairs(SpellData.ELEMENTS) do
-			local btn = slotButtons[elem.slot]
-			if btn and btn.hasKnownTotem and btn.spellName and btn.spellName ~= "" then
-				seq[#seq + 1] = btn.spellName
-			end
-		end
-		if #seq > 0 then
-			castSetButton:SetAttribute("type", "macro")
-			castSetButton:SetAttribute("macrotext", "/castsequence reset=8 " .. table.concat(seq, ", "))
-		else
-			castSetButton:SetAttribute("type", nil)
-			castSetButton:SetAttribute("macrotext", nil)
-		end
-	end
+	UpdateCastSetMacro()
 end
 
 function TotemBar:Layout()
@@ -699,22 +719,32 @@ function TotemBar:Initialize()
 
 	-- Totem Set switcher button
 	setButton = CreateFrame("Button", "ShamanMateSetBtn", anchorFrame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	setButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	UIStyle.ApplyBox(setButton, UIStyle.COLORS.btnBg, UIStyle.COLORS.goldMuted)
 	local sLbl = setButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	sLbl:SetPoint("CENTER", 0, 0)
 	sLbl:SetTextColor(1, 0.85, 0.25)
-	UIStyle.ApplyFont(sLbl, 11, "OUTLINE")
+	UIStyle.ApplyFont(sLbl, 10, "OUTLINE")
 	setButton.label = sLbl
-	setButton:SetScript("OnClick", function()
-		if not InCombatLockdown() then
+	setButton:SetScript("OnClick", function(_, mouseButton)
+		if mouseButton == "RightButton" then
+			ShamanMate:OpenConfig("sets")
+		elseif not InCombatLockdown() then
 			ShamanMate:CycleTotemSet()
 		end
 	end)
 	setButton:SetScript("OnEnter", function(btn)
 		if GameTooltip then
+			local tbl, setName = ShamanMate:GetActiveSetTable()
 			GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-			GameTooltip:AddLine(L["activeSet"] .. ": " .. (ShamanMate.db.profile.activeSet or "Solo"), 1, 0.82, 0)
-			GameTooltip:AddLine(L["set_btn_hint"], 0.85, 0.85, 0.85)
+			GameTooltip:AddLine(L["activeSet"] .. ": " .. setName, 1, 0.82, 0)
+			for _, elem in ipairs(SpellData.ELEMENTS) do
+				local sid = tbl[elem.slot]
+				local tName = (sid and sid ~= 0) and (Compat.GetSpellName(sid) or ("#" .. tostring(sid))) or "-"
+				GameTooltip:AddDoubleLine(L["element_" .. elem.key], tName, elem.color[1], elem.color[2], elem.color[3], 0.92, 0.92, 0.94)
+			end
+			GameTooltip:AddLine(" ")
+			GameTooltip:AddLine(L["set_btn_hint"], 0.75, 0.75, 0.80)
 			GameTooltip:Show()
 		end
 	end)
