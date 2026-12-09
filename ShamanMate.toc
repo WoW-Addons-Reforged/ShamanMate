@@ -1,0 +1,43 @@
+## Interface: 120105, 120100, 120007, 120001, 110207, 50504, 50503, 40402, 38002, 30405, 20506, 20505, 16001, 11509, 11508
+## Interface-Retail: 120105, 120100, 120007, 120001, 110207
+## Interface-Mists: 50504, 50503
+## Interface-Cata: 40402
+## Interface-Wrath: 30405
+## Interface-Titan: 38002
+## Interface-BCC: 20506, 20505
+## Interface-Forever: 16001
+## Interface-Classic: 11509, 11508
+## Title: ShamanMate
+## Notes: Modern Shaman Totem Bar, Weapon Imbue, Shield & Reincarnation Tracker for Retail, Classic & Forever
+## Notes-deDE: Moderne Schamanen-Totemleiste, Waffenverzauberungs-, Schild- & Reinkarnations-Tracker für Retail, Classic & Forever
+## Author: gOOvER
+## Version: 1.0.0
+## X-Date: 2026-12-09
+## X-License: GPL-3.0
+## X-Category: Class
+## Category: Combat
+## X-Website: https://github.com/WoW-Addons-Reforged/ShamanMate
+## IconTexture: Interface\Icons\Spell_Nature_StoneClawTotem
+## AddonCompartmentFunc: ShamanMate_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: ShamanMate_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: ShamanMate_OnAddonCompartmentLeave
+## SavedVariables: ShamanMateDB
+## OptionalDeps: Ace3, LibDataBroker-1.1, LibDBIcon-1.0, LibSharedMedia-3.0, Masque, ElvUI, AddOnSkins
+
+#@no-lib-strip@
+embeds.xml
+#@end-no-lib-strip@
+
+locales.xml
+
+Code\Compat.lua
+Code\SpellData.lua
+Code\UIStyle.lua
+Code\Core.lua
+Code\TotemBar.lua
+Code\TrackerBar.lua
+Code\HudAlerts.lua
+Code\ProcTracker.lua
+Code\RaidTotems.lua
+Code\TalentProfiler.lua
+Code\ConfigWindow.lua

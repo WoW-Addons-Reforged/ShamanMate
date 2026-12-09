@@ -1,0 +1,41 @@
+name: Code Quality
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  luacheck:
+    name: Lua Code Quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Lua and luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luarocks
+          sudo luarocks install luacheck
+
+      - name: Run luacheck
+        run: luacheck --no-color --codes Code Locales
+
+  toc-validation:
+    name: TOC Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Validate TOC file
+        run: |
+          test -f ShamanMate.toc
+          grep -q "^## Interface:" ShamanMate.toc
+          grep -q "^## Version:" ShamanMate.toc
+          grep -q "^## X-License: GPL-3.0" ShamanMate.toc

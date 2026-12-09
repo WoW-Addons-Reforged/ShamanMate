@@ -1,0 +1,7 @@
+libs/
+CHANGELOG.md
+!.github/CHANGELOG.md
+.release/
+*.zip
+.DS_Store
+Thumbs.db

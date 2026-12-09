@@ -1,0 +1,57 @@
+name: 📦 Release
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  package-addon:
+    name: Package & Publish Addon (BigWigs Packager)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Prevent duplicate uploads to CurseForge & Wago.io
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          EXISTING_ASSETS=$(gh release view "$TAG_NAME" --json assets --jq '.assets | length' 2>/dev/null || echo "0")
+          if [[ "$EXISTING_ASSETS" -gt 0 ]]; then
+            echo "::error::Release $TAG_NAME already exists with $EXISTING_ASSETS assets! Aborting."
+            exit 1
+          fi
+
+      - name: Copy CHANGELOG.md for packager
+        run: cp .github/CHANGELOG.md CHANGELOG.md
+
+      - name: Package with BigWigs Packager
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attach per-flavor ZIP copies to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          PKG_NAME=$(awk '/^package-as:/{print $2; exit}' .pkgmeta | tr -d '\r')
+          BASE_ZIP=$(ls .release/${PKG_NAME}-*.zip 2>/dev/null | grep -v "\-nolib" | head -n 1)
+          if [ -n "$BASE_ZIP" ] && [ -f "$BASE_ZIP" ] && [ -n "$TAG_NAME" ]; then
+            for SUFFIX in "-mists" "-cata" "-wrath" "-bcc" "-forever" "-classic"; do
+              TARGET_ZIP=".release/${PKG_NAME}-${TAG_NAME}${SUFFIX}.zip"
+              if [ ! -f "$TARGET_ZIP" ]; then
+                cp "$BASE_ZIP" "$TARGET_ZIP"
+                gh release upload "$TAG_NAME" "$TARGET_ZIP" --clobber || true
+              fi
+            done
+          fi
