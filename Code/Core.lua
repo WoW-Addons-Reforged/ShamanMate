@@ -70,7 +70,8 @@ local DEFAULTS = {
 		},
 		raidAssignments = {},
 		tpShowTalentGuide = true,
-		tpGuideCollapsed = false,
+		tpShowButtonOverlay = true,
+		tpGuideCollapsed = true,
 		activeSet = "Solo",
 		sets = {
 			Solo    = { [1] = 3599, [2] = 8075, [3] = 5394, [4] = 8512 },

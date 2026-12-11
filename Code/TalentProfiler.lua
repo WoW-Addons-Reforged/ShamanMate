@@ -38,6 +38,27 @@ TalentProfiler.BUILDS = {
 			"• 3/3 Call of Flame / Reverberation",
 		},
 		set = "Solo",
+		talents = {
+			-- Enhancement (34)
+			[17485] = 5, -- Ancestral Knowledge
+			[16262] = 2, -- Improved Ghost Wolf
+			[16302] = 5, -- Thundering Strikes
+			[16255] = 2, -- Enhancing Totems
+			[16269] = 1, -- Two-Handed Axes and Maces
+			[16254] = 5, -- Anticipation
+			[16256] = 5, -- Flurry
+			[16266] = 3, -- Elemental Weapons
+			[16268] = 1, -- Parry
+			[17364] = 1, -- Stormstrike
+			[51525] = 2, -- Improved Stormstrike
+			[51883] = 2, -- Mental Dexterity
+			-- Elemental (17)
+			[16039] = 5, -- Convection
+			[16035] = 5, -- Concussion
+			[16164] = 1, -- Elemental Focus
+			[30160] = 3, -- Elemental Devastation
+			[16037] = 3, -- Call of Flame
+		},
 		totems = { [1] = 3599, [2] = 8075, [3] = 5394, [4] = 8512 },
 		imbueMH = 8232,
 		imbueOH = 8024,
@@ -70,6 +91,25 @@ TalentProfiler.BUILDS = {
 			"• 4/5 Restorative Totems",
 		},
 		set = "Raid",
+		talents = {
+			-- Enhancement (34)
+			[17485] = 5, -- Ancestral Knowledge
+			[16302] = 5, -- Thundering Strikes
+			[16255] = 2, -- Enhancing Totems
+			[16254] = 5, -- Anticipation
+			[16256] = 5, -- Flurry
+			[16266] = 3, -- Elemental Weapons
+			[29192] = 2, -- Improved Weapon Totems
+			[16268] = 1, -- Parry
+			[17364] = 1, -- Stormstrike
+			[51525] = 2, -- Improved Stormstrike
+			[51883] = 3, -- Mental Dexterity
+			-- Restoration (17)
+			[16179] = 5, -- Tidal Focus
+			[16173] = 5, -- Totemic Focus
+			[16180] = 3, -- Nature's Guidance
+			[16205] = 4, -- Restorative Totems
+		},
 		totems = { [1] = 3599, [2] = 8075, [3] = 5675, [4] = 8512 },
 		imbueMH = 8232,
 		imbueOH = 8024,
@@ -100,6 +140,26 @@ TalentProfiler.BUILDS = {
 			"• Enh: 5/5 Ancestral Knowledge, 2/2 Imp. Ghost Wolf",
 		},
 		set = "Raid",
+		talents = {
+			-- Elemental (33)
+			[16039] = 5, -- Convection
+			[16035] = 5, -- Concussion
+			[16037] = 3, -- Call of Flame
+			[16164] = 1, -- Elemental Focus
+			[16040] = 5, -- Reverberation
+			[16041] = 5, -- Call of Thunder
+			[28996] = 2, -- Storm Reach
+			[16089] = 1, -- Elemental Fury
+			[16578] = 5, -- Lightning Mastery
+			[16166] = 1, -- Elemental Mastery
+			-- Enhancement (7)
+			[17485] = 5, -- Ancestral Knowledge
+			[16262] = 2, -- Improved Ghost Wolf
+			-- Restoration (11)
+			[16179] = 5, -- Tidal Focus
+			[16173] = 5, -- Totemic Focus
+			[16180] = 1, -- Nature's Guidance
+		},
 		totems = { [1] = 3599, [2] = 8075, [3] = 5675, [4] = 8512 },
 		imbueMH = 8024,
 		imbueOH = 8024,
@@ -130,6 +190,24 @@ TalentProfiler.BUILDS = {
 			"• 5/5 Ancestral Knowledge (+5% Max Mana)",
 		},
 		set = "Raid",
+		talents = {
+			-- Restoration (46)
+			[16182] = 5, -- Improved Healing Wave
+			[16179] = 5, -- Tidal Focus
+			[16184] = 2, -- Improved Reincarnation
+			[16176] = 3, -- Ancestral Healing
+			[16173] = 5, -- Totemic Focus
+			[16181] = 5, -- Healing Focus
+			[16189] = 1, -- Totemic Mastery
+			[16187] = 3, -- Healing Grace
+			[16205] = 5, -- Restorative Totems
+			[16194] = 5, -- Tidal Mastery
+			[16188] = 1, -- Nature's Swiftness
+			[16178] = 5, -- Purification
+			[16190] = 1, -- Mana Tide Totem
+			-- Enhancement (5)
+			[17485] = 5, -- Ancestral Knowledge
+		},
 		totems = { [1] = 8227, [2] = 8071, [3] = 16190, [4] = 25908 },
 		imbueMH = 8024,
 		imbueOH = 8024,
@@ -337,6 +415,37 @@ TalentProfiler.BUILD_ORDER = {
 	"retail_resto_farseer",
 }
 
+local function ReadTalentTabSummary(getTabInfoFn, numTabs)
+	local parts = {}
+	local points = {}
+	for i = 1, numTabs do
+		local ok, r1, r2, r3, _, r5 = pcall(getTabInfoFn, i)
+		if ok then
+			local name, pts
+			if type(r1) == "string" and type(r3) == "number" then
+				-- Classic Era / TBC / Wrath signature: name, icon, pointsSpent, fileName
+				name, pts = r1, r3
+			elseif type(r2) == "string" and type(r5) == "number" then
+				-- Cataclysm / MoP / Forever signature: id, name, description, icon, pointsSpent
+				name, pts = r2, r5
+			elseif type(r1) == "string" then
+				name, pts = r1, Compat.SafeNumber(r3, 0) or 0
+			elseif type(r2) == "string" then
+				name, pts = r2, Compat.SafeNumber(r5, 0) or 0
+			end
+			if name then
+				local n = Compat.SafeNumber(pts, 0) or 0
+				parts[#parts + 1] = Compat.SafeString(name, "Tree " .. i) .. ": " .. n
+				points[#points + 1] = tostring(n)
+			end
+		end
+	end
+	if #parts > 0 then
+		return table.concat(parts, " • ") .. " (" .. table.concat(points, "/") .. ")"
+	end
+	return nil
+end
+
 function TalentProfiler:GetLiveTalentSummary()
 	-- Modern Retail / C_ClassTalents
 	if type(_G.GetSpecialization) == "function" and type(_G.GetSpecializationInfo) == "function" then
@@ -359,22 +468,48 @@ function TalentProfiler:GetLiveTalentSummary()
 		end
 	end
 
-	-- Classic / Forever / TBC / Wrath talent trees
+	-- Classic / Forever / TBC / Wrath / Cata talent trees
 	if type(_G.GetNumTalentTabs) == "function" and type(_G.GetTalentTabInfo) == "function" then
-		local numTabs = _G.GetNumTalentTabs() or 0
+		local numTabs = Compat.SafeNumber(_G.GetNumTalentTabs(), 0) or 0
 		if numTabs > 0 then
-			local parts = {}
-			local points = {}
-			for i = 1, numTabs do
-				local ok, name, _, pts = pcall(_G.GetTalentTabInfo, i)
-				if ok and name then
-					local n = Compat.SafeNumber(pts, 0) or 0
-					parts[#parts + 1] = Compat.SafeString(name, "Tree " .. i) .. ": " .. n
-					points[#points + 1] = tostring(n)
+			local summary = ReadTalentTabSummary(_G.GetTalentTabInfo, numTabs)
+			if summary then return summary, "" end
+		end
+	end
+
+	local specInfo = _G.C_SpecializationInfo
+	if specInfo and type(specInfo.GetNumTalentTabs) == "function"
+		and type(specInfo.GetTalentTabInfo) == "function"
+	then
+		local numTabs = Compat.SafeNumber(specInfo.GetNumTalentTabs(), 0) or 0
+		if numTabs > 0 then
+			local summary = ReadTalentTabSummary(specInfo.GetTalentTabInfo, numTabs)
+			if summary then return summary, "" end
+		end
+	end
+
+	-- Fallback: sum spent ranks via C_Traits active config if available (Forever 16001 / Dragonflight+)
+	if C_Traits and type(C_Traits.GetConfigInfo) == "function" then
+		local cfgId = (C_ClassTalents and type(C_ClassTalents.GetActiveConfigID) == "function" and C_ClassTalents.GetActiveConfigID())
+			or (type(C_Traits.GetConfigsByType) == "function" and (C_Traits.GetConfigsByType(1) or {})[1])
+		if cfgId and type(C_Traits.GetTreeNodes) == "function" then
+			local okCfg, cfgInfo = pcall(C_Traits.GetConfigInfo, cfgId)
+			if okCfg and type(cfgInfo) == "table" and type(cfgInfo.treeIDs) == "table" then
+				local total = 0
+				for _, treeID in ipairs(cfgInfo.treeIDs) do
+					local okN, nodes = pcall(C_Traits.GetTreeNodes, treeID)
+					if okN and type(nodes) == "table" then
+						for _, nodeID in ipairs(nodes) do
+							local okI, ni = pcall(C_Traits.GetNodeInfo, cfgId, nodeID)
+							if okI and type(ni) == "table" and ni.ranksPurchased and ni.ranksPurchased > 0 then
+								total = total + ni.ranksPurchased
+							end
+						end
+					end
 				end
-			end
-			if #parts > 0 then
-				return table.concat(parts, "  •  ") .. "  (" .. table.concat(points, "/") .. ")", ""
+				if total > 0 then
+					return L["tp_points_spent"] .. ": " .. total, ""
+				end
 			end
 		end
 	end
@@ -549,8 +684,21 @@ function TalentProfiler:GetOptionsGroup()
 							TalentProfiler:RefreshGuideVisibility()
 						end,
 					},
-					openGuideBtn = {
+					showButtonOverlay = {
 						order = 4,
+						type = "toggle",
+						width = "full",
+						name = L["tp_show_overlay"],
+						desc = L["tp_show_overlay_desc"],
+						get = function() return ShamanMate.db.profile.tpShowButtonOverlay ~= false end,
+						set = function(_, v)
+							ShamanMate.db.profile.tpShowButtonOverlay = v
+							TalentProfiler:UpdateTalentOverlays()
+							TalentProfiler:RefreshGuideVisibility()
+						end,
+					},
+					openGuideBtn = {
+						order = 5,
 						type = "execute",
 						width = 1.6,
 						name = L["tp_open_guide_btn"],
@@ -711,13 +859,17 @@ end
 -- Docked Talent Frame Guide Panel (for WoW Forever / Classic / Retail)
 -- =========================================================================
 local guideFrame
-local collapsedTab
+local topStrip
+local topStripButtons = {}
+local topOverlayBtn
+local topGuideBtn
 local dockedParent
 local guideLiveText
 local guideBodyText
 local guideScrollChild
 local guideBuildButtons = {}
 local hookedTalentFrames = {}
+local buttonOverlays = {}
 local standaloneOpen = false
 
 local TALENT_FRAME_NAMES = {
@@ -755,6 +907,227 @@ local function GetEraBuildKeys()
 		end
 	end
 	return out
+end
+
+local function BuildTargetLookup(build)
+	local byId = {}
+	local byName = {}
+	if not build or type(build.talents) ~= "table" then
+		return byId, byName
+	end
+	for sid, targetRank in pairs(build.talents) do
+		byId[sid] = targetRank
+		local sName = Compat.GetSpellName(sid)
+		if sName and sName ~= "" then
+			byName[sName] = targetRank
+		end
+	end
+	return byId, byName
+end
+
+local function GetOrCreateButtonOverlay(btn)
+	local ov = buttonOverlays[btn]
+	if ov then return ov end
+
+	ov = CreateFrame("Frame", nil, btn, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	ov:SetPoint("TOPLEFT", -2, 2)
+	ov:SetPoint("BOTTOMRIGHT", 2, -2)
+	ov:SetFrameLevel((btn:GetFrameLevel() or 1) + 8)
+	ov:EnableMouse(false)
+
+	if ov.SetBackdrop then
+		ov:SetBackdrop({
+			edgeFile = "Interface\\Buttons\\WHITE8X8",
+			edgeSize = 2,
+		})
+	end
+
+	local badge = CreateFrame("Frame", nil, ov, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	badge:SetSize(26, 14)
+	badge:SetPoint("TOPLEFT", 1, -1)
+	badge:EnableMouse(false)
+	UIStyle.ApplyBox(badge, { 0.05, 0.05, 0.07, 0.92 }, UIStyle.COLORS.gold)
+	ov.badge = badge
+
+	local txt = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	txt:SetPoint("CENTER", 0, 0)
+	UIStyle.ApplyFont(txt, 10, "OUTLINE")
+	ov.text = txt
+
+	ov:Hide()
+	buttonOverlays[btn] = ov
+	return ov
+end
+
+local function ResolveTraitButtonInfo(btn, configID)
+	local spellID, spellName
+	local curRank, maxRank = 0, 0
+
+	local nodeInfo = (type(btn.GetNodeInfo) == "function" and btn:GetNodeInfo()) or btn.nodeInfo
+	if type(nodeInfo) == "table" then
+		curRank = Compat.SafeNumber(nodeInfo.currentRank or nodeInfo.ranksPurchased, 0) or 0
+		maxRank = Compat.SafeNumber(nodeInfo.maxRanks, 0) or 0
+		if C_Traits and configID then
+			local entryID = (nodeInfo.activeEntry and nodeInfo.activeEntry.entryID)
+				or (type(nodeInfo.entryIDs) == "table" and nodeInfo.entryIDs[1])
+			if entryID and type(C_Traits.GetEntryInfo) == "function" then
+				local okE, entryInfo = pcall(C_Traits.GetEntryInfo, configID, entryID)
+				if okE and type(entryInfo) == "table" and entryInfo.definitionID and type(C_Traits.GetDefinitionInfo) == "function" then
+					local okD, defInfo = pcall(C_Traits.GetDefinitionInfo, entryInfo.definitionID)
+					if okD and type(defInfo) == "table" then
+						spellID = defInfo.spellID or defInfo.overriddenSpellID
+					end
+				end
+			end
+		end
+	end
+
+	if not spellID and type(btn.GetSpellID) == "function" then
+		local okS, sid = pcall(btn.GetSpellID, btn)
+		if okS and sid then spellID = sid end
+	end
+	if not spellID and btn.spellID then
+		spellID = btn.spellID
+	end
+	if spellID then
+		spellName = Compat.GetSpellName(spellID)
+	end
+	return spellID, spellName, curRank, maxRank
+end
+
+local function ReadClassicTalentInfo(tabIdx, talentIdx)
+	if type(_G.GetTalentInfo) ~= "function" then return nil, 0, 0 end
+	local ok, r1, r2, _, _, r5, r6 = pcall(_G.GetTalentInfo, tabIdx, talentIdx)
+	if not ok then return nil, 0, 0 end
+	if type(r1) == "string" and type(r5) == "number" then
+		-- Classic / TBC / Wrath / Cata: name, iconTexture, tier, column, rank, maxRank
+		return r1, r5, Compat.SafeNumber(r6, 0) or 0
+	elseif type(r2) == "string" then
+		return r2, Compat.SafeNumber(r5, 0) or 0, Compat.SafeNumber(r6, 0) or 0
+	end
+	return nil, 0, 0
+end
+
+local function CollectTalentButtons(rootFrame)
+	local results = {}
+	if not rootFrame or not rootFrame:IsShown() then return results end
+
+	-- 1. Modern TalentFrameBaseTemplate / C_Traits (Forever 16001 & Retail 12.x)
+	local traitsHost = nil
+	if type(rootFrame.EnumerateAllTalentButtons) == "function" then
+		traitsHost = rootFrame
+	elseif rootFrame.TalentsFrame and type(rootFrame.TalentsFrame.EnumerateAllTalentButtons) == "function" then
+		traitsHost = rootFrame.TalentsFrame
+	end
+	if traitsHost then
+		local cfgID = (type(traitsHost.GetConfigID) == "function" and traitsHost:GetConfigID())
+			or (C_ClassTalents and type(C_ClassTalents.GetActiveConfigID) == "function" and C_ClassTalents.GetActiveConfigID())
+		local okEnum, iter, state, init = pcall(traitsHost.EnumerateAllTalentButtons, traitsHost)
+		if okEnum and iter then
+			for btn in iter, state, init do
+				if btn and btn:IsShown() then
+					local sid, sName, cur, mx = ResolveTraitButtonInfo(btn, cfgID)
+					if sid or sName then
+						results[#results + 1] = { btn = btn, spellID = sid, spellName = sName, curRank = cur, maxRank = mx }
+					end
+				end
+			end
+		end
+		if #results > 0 then return results end
+	end
+
+	-- 2. Cataclysm / 3-Panel PlayerTalentFramePanel1..3
+	for panelIdx = 1, 3 do
+		for tIdx = 1, 28 do
+			local btn = _G["PlayerTalentFramePanel" .. panelIdx .. "Talent" .. tIdx]
+			if btn and btn:IsShown() then
+				local sName, cur, mx = ReadClassicTalentInfo(panelIdx, tIdx)
+				if sName then
+					results[#results + 1] = { btn = btn, spellID = nil, spellName = sName, curRank = cur, maxRank = mx }
+				end
+			end
+		end
+	end
+	if #results > 0 then return results end
+
+	-- 3. Classic Era / TBC / Wrath single-panel PlayerTalentFrameTalent1..28
+	local selectedTab = (_G.PanelTemplates_GetSelectedTab and _G.PlayerTalentFrame and _G.PanelTemplates_GetSelectedTab(_G.PlayerTalentFrame)) or 1
+	for tIdx = 1, 28 do
+		local btn = _G["PlayerTalentFrameTalent" .. tIdx]
+		if btn and btn:IsShown() then
+			local sName, cur, mx = ReadClassicTalentInfo(selectedTab, tIdx)
+			if sName then
+				results[#results + 1] = { btn = btn, spellID = nil, spellName = sName, curRank = cur, maxRank = mx }
+			end
+		end
+	end
+	if #results > 0 then return results end
+
+	-- 4. Generic recursive scan fallback (catches custom Forever talent button pools)
+	local cfgID = C_ClassTalents and type(C_ClassTalents.GetActiveConfigID) == "function" and C_ClassTalents.GetActiveConfigID()
+	local function ScanChildren(frame, depth)
+		if not frame or depth > 4 or type(frame.GetChildren) ~= "function" then return end
+		local children = { frame:GetChildren() }
+		for _, child in ipairs(children) do
+			if child and child:IsShown() then
+				if child.nodeInfo or type(child.GetNodeInfo) == "function" or type(child.GetSpellID) == "function" or child.spellID then
+					local sid, sName, cur, mx = ResolveTraitButtonInfo(child, cfgID)
+					if sid or sName then
+						results[#results + 1] = { btn = child, spellID = sid, spellName = sName, curRank = cur, maxRank = mx }
+					end
+				else
+					ScanChildren(child, depth + 1)
+				end
+			end
+		end
+	end
+	ScanChildren(rootFrame, 1)
+	return results
+end
+
+function TalentProfiler:HideAllOverlays()
+	for _, ov in pairs(buttonOverlays) do
+		if ov then ov:Hide() end
+	end
+end
+
+function TalentProfiler:UpdateTalentOverlays()
+	self:HideAllOverlays()
+	if not ShamanMate.db or not ShamanMate.db.profile then return end
+	local p = ShamanMate.db.profile
+	local allowedClass = ShamanMate:IsPlayerShaman() or not p.onlyShaman
+	if not allowedClass or p.tpShowButtonOverlay == false then return end
+	if not dockedParent or not dockedParent:IsShown() then return end
+
+	local _, selectedBuild = self:GetSelectedBuild()
+	if not selectedBuild or not selectedBuild.talents then return end
+
+	local byId, byName = BuildTargetLookup(selectedBuild)
+	local collected = CollectTalentButtons(dockedParent)
+	for _, entry in ipairs(collected) do
+		local targetRank = (entry.spellID and byId[entry.spellID]) or (entry.spellName and byName[entry.spellName])
+		if targetRank and targetRank > 0 then
+			local ov = GetOrCreateButtonOverlay(entry.btn)
+			local done = (entry.curRank or 0) >= targetRank
+			if ov.SetBackdropBorderColor then
+				if done then
+					ov:SetBackdropBorderColor(0.20, 0.95, 0.35, 0.95)
+				else
+					ov:SetBackdropBorderColor(1.00, 0.82, 0.00, 0.98)
+				end
+			end
+			if done then
+				UIStyle.ApplyBox(ov.badge, { 0.05, 0.16, 0.07, 0.94 }, { 0.20, 0.95, 0.35, 0.95 })
+				ov.text:SetTextColor(0.25, 1.0, 0.40)
+				ov.text:SetText("OK")
+			else
+				UIStyle.ApplyBox(ov.badge, { 0.08, 0.06, 0.02, 0.94 }, UIStyle.COLORS.gold)
+				ov.text:SetTextColor(1.0, 0.86, 0.15)
+				ov.text:SetText((entry.curRank or 0) .. "/" .. targetRank)
+			end
+			ov:Show()
+		end
+	end
 end
 
 local function BuildGuideBodyText(b)
@@ -797,12 +1170,50 @@ local function BuildGuideBodyText(b)
 	return table.concat(lines, "\n")
 end
 
+local function CreateTopStrip()
+	if topStrip then return topStrip end
+
+	topStrip = CreateFrame("Frame", "ShamanMateTalentStrip", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	topStrip:SetSize(430, 26)
+	topStrip:SetFrameStrata("HIGH")
+	UIStyle.ApplyBox(topStrip, UIStyle.COLORS.headerBg, UIStyle.COLORS.goldMuted)
+	topStrip:Hide()
+
+	for i = 1, 4 do
+		local btn = UIStyle.CreateButton(topStrip, "", 72, 20)
+		btn:SetPoint("LEFT", 4 + (i - 1) * 74, 0)
+		if btn.text then UIStyle.ApplyFont(btn.text, 10) end
+		btn:Hide()
+		topStripButtons[i] = btn
+	end
+
+	topOverlayBtn = UIStyle.CreateButton(topStrip, L["tp_overlay_btn"], 62, 20)
+	topOverlayBtn:SetPoint("RIGHT", -68, 0)
+	if topOverlayBtn.text then UIStyle.ApplyFont(topOverlayBtn.text, 10) end
+	topOverlayBtn:SetScript("OnClick", function()
+		local cur = ShamanMate.db.profile.tpShowButtonOverlay ~= false
+		ShamanMate.db.profile.tpShowButtonOverlay = not cur
+		TalentProfiler:UpdateTalentOverlays()
+		TalentProfiler:RefreshGuideVisibility()
+	end)
+
+	topGuideBtn = UIStyle.CreateButton(topStrip, L["tp_guide_expand"], 60, 20)
+	topGuideBtn:SetPoint("RIGHT", -4, 0)
+	if topGuideBtn.text then UIStyle.ApplyFont(topGuideBtn.text, 10) end
+	topGuideBtn:SetScript("OnClick", function()
+		ShamanMate.db.profile.tpGuideCollapsed = not ShamanMate.db.profile.tpGuideCollapsed
+		TalentProfiler:RefreshGuideVisibility()
+	end)
+
+	return topStrip
+end
+
 local function CreateGuidePanel()
 	if guideFrame then return guideFrame end
 
 	guideFrame = CreateFrame("Frame", "ShamanMateTalentGuideFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	guideFrame:SetSize(316, 520)
-	guideFrame:SetFrameStrata("HIGH")
+	guideFrame:SetFrameStrata("DIALOG")
 	guideFrame:SetClampedToScreen(true)
 	guideFrame:SetMovable(true)
 	guideFrame:EnableMouse(true)
@@ -817,31 +1228,8 @@ local function CreateGuidePanel()
 	UIStyle.ApplyBox(header, UIStyle.COLORS.headerBg, UIStyle.COLORS.mainBorder)
 	header:EnableMouse(true)
 	header:RegisterForDrag("LeftButton")
-	header:SetScript("OnDragStart", function()
-		if not dockedParent then guideFrame:StartMoving() end
-	end)
-	header:SetScript("OnDragStop", function()
-		if not dockedParent then guideFrame:StopMovingOrSizing() end
-	end)
-
-	local icon = header:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(24, 24)
-	icon:SetPoint("LEFT", 10, 0)
-	icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
-	local tc = UIStyle.GetTexCoords()
-	icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
-
-	local titleFS = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	titleFS:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, 2)
-	titleFS:SetTextColor(1, 0.82, 0)
-	titleFS:SetText(L["tp_guide_title"])
-	UIStyle.ApplyFont(titleFS, 13, "OUTLINE")
-
-	local subFS = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	subFS:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 8, -2)
-	subFS:SetTextColor(0.68, 0.68, 0.74)
-	subFS:SetText(L["tp_guide_subtitle"])
-	UIStyle.ApplyFont(subFS, 10)
+	header:SetScript("OnDragStart", function() guideFrame:StartMoving() end)
+	header:SetScript("OnDragStop", function() guideFrame:StopMovingOrSizing() end)
 
 	local btnCollapse = UIStyle.CreateButton(header, "×", 24, 24)
 	btnCollapse:SetPoint("RIGHT", -8, 0)
@@ -854,6 +1242,29 @@ local function CreateGuidePanel()
 			guideFrame:Hide()
 		end
 	end)
+
+	local icon = header:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(24, 24)
+	icon:SetPoint("LEFT", 10, 0)
+	icon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
+	local tc = UIStyle.GetTexCoords()
+	icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+
+	local titleFS = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	titleFS:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, 2)
+	titleFS:SetPoint("RIGHT", btnCollapse, "LEFT", -6, 0)
+	titleFS:SetJustifyH("LEFT")
+	titleFS:SetTextColor(1, 0.82, 0)
+	titleFS:SetText(L["tp_guide_title"])
+	UIStyle.ApplyFont(titleFS, 13, "OUTLINE")
+
+	local subFS = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	subFS:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 8, -2)
+	subFS:SetPoint("RIGHT", btnCollapse, "LEFT", -6, 0)
+	subFS:SetJustifyH("LEFT")
+	subFS:SetTextColor(0.68, 0.68, 0.74)
+	subFS:SetText(L["tp_guide_subtitle"])
+	UIStyle.ApplyFont(subFS, 10)
 
 	-- Live status box
 	local liveBox = CreateFrame("Frame", nil, guideFrame, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -926,20 +1337,52 @@ local function CreateGuidePanel()
 	guideBodyText:SetSpacing(2)
 	UIStyle.ApplyFont(guideBodyText, 11)
 
-	-- Collapsed Mini Tab
-	collapsedTab = UIStyle.CreateButton(UIParent, "« " .. L["tp_guide_expand"], 136, 28)
-	collapsedTab:SetFrameStrata("HIGH")
-	UIStyle.ApplyBox(collapsedTab, UIStyle.COLORS.headerBg, UIStyle.COLORS.goldMuted)
-	collapsedTab:SetScript("OnClick", function()
-		ShamanMate.db.profile.tpGuideCollapsed = false
-		TalentProfiler:RefreshGuideVisibility()
-	end)
-	collapsedTab:Hide()
-
 	return guideFrame
 end
 
+local function RefreshBuildButtons(buttons, keys, selectedKey, totalWidth)
+	local count = math.min(#keys, 4)
+	local btnW = count > 0 and math.floor((totalWidth - ((count - 1) * 4)) / count) or 70
+	for i = 1, 4 do
+		local bBtn = buttons[i]
+		local key = keys[i]
+		if bBtn and key and TalentProfiler.BUILDS[key] then
+			local b = TalentProfiler.BUILDS[key]
+			bBtn:SetWidth(btnW)
+			bBtn:ClearAllPoints()
+			bBtn:SetPoint("LEFT", (i - 1) * (btnW + 4) + (buttons == topStripButtons and 4 or 0), 0)
+			if bBtn.text then
+				bBtn.text:SetText(b.shortLabel or b.spec or key)
+				UIStyle.ApplyFont(bBtn.text, 10)
+			end
+			bBtn:SetActiveState(key == selectedKey)
+			bBtn:SetScript("OnClick", function()
+				ShamanMate.db.profile.tpSelectedBuild = key
+				TalentProfiler:RefreshGuideContent()
+				TalentProfiler:UpdateTalentOverlays()
+				LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
+			end)
+			bBtn:Show()
+		elseif bBtn then
+			bBtn:Hide()
+		end
+	end
+end
+
 function TalentProfiler:RefreshGuideContent()
+	local selectedKey, selectedBuild = self:GetSelectedBuild()
+	local keys = GetEraBuildKeys()
+
+	if topStrip then
+		RefreshBuildButtons(topStripButtons, keys, selectedKey, 292)
+		if topOverlayBtn then
+			topOverlayBtn:SetActiveState(ShamanMate.db.profile.tpShowButtonOverlay ~= false)
+		end
+		if topGuideBtn then
+			topGuideBtn:SetActiveState(not ShamanMate.db.profile.tpGuideCollapsed)
+		end
+	end
+
 	if not guideFrame then return end
 
 	local summary = self:GetLiveTalentSummary()
@@ -952,40 +1395,7 @@ function TalentProfiler:RefreshGuideContent()
 		guideLiveText:SetText(txt)
 	end
 
-	local selectedKey, selectedBuild = self:GetSelectedBuild()
-	local keys = GetEraBuildKeys()
-	local count = math.min(#keys, 4)
-	local btnW = count > 0 and math.floor((300 - ((count - 1) * 4)) / count) or 71
-
-	for i = 1, 4 do
-		local bBtn = guideBuildButtons[i]
-		local key = keys[i]
-		if key and self.BUILDS[key] then
-			local b = self.BUILDS[key]
-			bBtn:SetWidth(btnW)
-			bBtn:ClearAllPoints()
-			bBtn:SetPoint("LEFT", (i - 1) * (btnW + 4), 0)
-			if bBtn.label then
-				bBtn.label:SetText(b.shortLabel or b.spec or key)
-				UIStyle.ApplyFont(bBtn.label, 10)
-			else
-				bBtn:SetText(b.shortLabel or b.spec or key)
-			end
-			if key == selectedKey then
-				UIStyle.ApplyBox(bBtn, UIStyle.COLORS.btnActive, UIStyle.COLORS.gold)
-			else
-				UIStyle.ApplyBox(bBtn, UIStyle.COLORS.btnBg, UIStyle.COLORS.boxBorder)
-			end
-			bBtn:SetScript("OnClick", function()
-				ShamanMate.db.profile.tpSelectedBuild = key
-				TalentProfiler:RefreshGuideContent()
-				LibStub("AceConfigRegistry-3.0"):NotifyChange("ShamanMate Options")
-			end)
-			bBtn:Show()
-		else
-			bBtn:Hide()
-		end
-	end
+	RefreshBuildButtons(guideBuildButtons, keys, selectedKey, 300)
 
 	if guideBodyText then
 		guideBodyText:SetText(BuildGuideBodyText(selectedBuild))
@@ -995,22 +1405,22 @@ function TalentProfiler:RefreshGuideContent()
 end
 
 local function PositionGuideNextTo(parentFrame)
-	if not guideFrame or not parentFrame then return end
-	local parentH = parentFrame:GetHeight() or 520
-	guideFrame:SetHeight(math.max(460, math.min(620, parentH)))
-
-	local uiRight = UIParent:GetRight() or 1280
-	local frameRight = parentFrame:GetRight() or 0
-	guideFrame:ClearAllPoints()
-	if (frameRight + 324) <= uiRight then
-		guideFrame:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 6, 0)
-	else
-		guideFrame:SetPoint("TOPRIGHT", parentFrame, "TOPLEFT", -6, 0)
+	if not parentFrame then return end
+	if topStrip then
+		topStrip:ClearAllPoints()
+		topStrip:SetPoint("TOP", parentFrame, "TOP", 20, -27)
 	end
-
-	if collapsedTab then
-		collapsedTab:ClearAllPoints()
-		collapsedTab:SetPoint("BOTTOMRIGHT", parentFrame, "TOPRIGHT", 0, 4)
+	if guideFrame then
+		local parentH = parentFrame:GetHeight() or 520
+		guideFrame:SetHeight(math.max(460, math.min(600, parentH)))
+		local uiRight = UIParent:GetRight() or 1280
+		local frameRight = parentFrame:GetRight() or 0
+		guideFrame:ClearAllPoints()
+		if (frameRight + 324) <= uiRight then
+			guideFrame:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 6, 0)
+		else
+			guideFrame:SetPoint("TOPRIGHT", parentFrame, "TOPRIGHT", -8, -56)
+		end
 	end
 end
 
@@ -1020,20 +1430,26 @@ function TalentProfiler:RefreshGuideVisibility()
 	local allowedClass = ShamanMate:IsPlayerShaman() or not p.onlyShaman
 
 	if dockedParent and dockedParent:IsShown() and p.tpShowTalentGuide ~= false and allowedClass then
+		CreateTopStrip()
 		CreateGuidePanel()
 		PositionGuideNextTo(dockedParent)
 		self:RefreshGuideContent()
+		topStrip:Show()
 		if p.tpGuideCollapsed then
 			guideFrame:Hide()
-			if collapsedTab then collapsedTab:Show() end
 		else
-			if collapsedTab then collapsedTab:Hide() end
 			guideFrame:Show()
+		end
+		self:UpdateTalentOverlays()
+		if C_Timer and C_Timer.After then
+			C_Timer.After(0.15, function() TalentProfiler:UpdateTalentOverlays() end)
 		end
 		return
 	end
 
-	if collapsedTab then collapsedTab:Hide() end
+	if topStrip then topStrip:Hide() end
+	self:HideAllOverlays()
+
 	if standaloneOpen then
 		CreateGuidePanel()
 		guideFrame:ClearAllPoints()
@@ -1049,7 +1465,7 @@ function TalentProfiler:ToggleStandaloneGuide()
 	CreateGuidePanel()
 	if dockedParent and dockedParent:IsShown() then
 		ShamanMate.db.profile.tpShowTalentGuide = true
-		ShamanMate.db.profile.tpGuideCollapsed = false
+		ShamanMate.db.profile.tpGuideCollapsed = not ShamanMate.db.profile.tpGuideCollapsed
 		self:RefreshGuideVisibility()
 		return
 	end
@@ -1106,16 +1522,19 @@ function TalentProfiler:Initialize()
 	end
 
 	local function OnTalentUpdate()
-		if guideFrame and guideFrame:IsShown() then
+		if (guideFrame and guideFrame:IsShown()) or (dockedParent and dockedParent:IsShown()) then
 			TalentProfiler:RefreshGuideContent()
+			TalentProfiler:UpdateTalentOverlays()
 		end
 	end
 
 	ShamanMate:RegisterEvent("PLAYER_TALENT_UPDATE", OnTalentUpdate)
 	ShamanMate:RegisterEvent("CHARACTER_POINTS_CHANGED", OnTalentUpdate)
 	ShamanMate:RegisterEvent("SPELLS_CHANGED", OnTalentUpdate)
-	if Compat.isRetail then
+	if C_Traits then
 		ShamanMate:RegisterEvent("TRAIT_CONFIG_UPDATED", OnTalentUpdate)
+	end
+	if Compat.isRetail then
 		ShamanMate:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED", OnTalentUpdate)
 	end
 end
