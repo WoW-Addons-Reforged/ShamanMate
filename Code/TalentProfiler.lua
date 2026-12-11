@@ -964,16 +964,18 @@ local function GetOrCreateButtonOverlay(btn)
 
 	-- Sleek pill badge tucked neatly at the top-right corner (mirroring Blizzard's bottom-right rank badge)
 	local badge = CreateFrame("Frame", nil, ov, BackdropTemplateMixin and "BackdropTemplate" or nil)
-	badge:SetSize(24, 14)
+	badge:SetSize(28, 15)
 	badge:SetPoint("TOPRIGHT", ov, "TOPRIGHT", 5, 5)
 	badge:SetFrameLevel(ov:GetFrameLevel() + 2)
 	badge:EnableMouse(false)
 	UIStyle.ApplyBox(badge, { 0.05, 0.05, 0.07, 0.94 }, UIStyle.COLORS.goldMuted)
 	ov.badge = badge
 
-	local txt = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	local txt = badge:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	txt:SetPoint("CENTER", 0, 0)
-	UIStyle.ApplyFont(txt, 9, "OUTLINE")
+	txt:SetFont(_G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
+	txt:SetShadowOffset(1, -1)
+	txt:SetShadowColor(0, 0, 0, 0.9)
 	ov.text = txt
 
 	local check = badge:CreateTexture(nil, "OVERLAY")
@@ -1152,10 +1154,10 @@ function TalentProfiler:UpdateTalentOverlays()
 				ov.rim:SetVertexColor(1.00, 0.84, 0.20)
 				ov.rim:SetAlpha(0.32)
 				if ov.pulse and not ov.pulse:IsPlaying() then ov.pulse:Play() end
-				ov.badge:SetSize(24, 14)
+				ov.badge:SetSize(28, 15)
 				UIStyle.ApplyBox(ov.badge, { 0.07, 0.06, 0.03, 0.95 }, UIStyle.COLORS.goldMuted)
 				ov.check:Hide()
-				ov.text:SetTextColor(1.0, 0.88, 0.25)
+				ov.text:SetTextColor(1.0, 0.90, 0.30)
 				ov.text:SetText((entry.curRank or 0) .. "/" .. targetRank)
 				ov.text:Show()
 			end
@@ -1223,7 +1225,7 @@ local function CreateTopStrip()
 	for i = 1, 4 do
 		local btn = UIStyle.CreateButton(topStrip, "", 72, 18)
 		btn:SetPoint("LEFT", 26 + (i - 1) * 74, 0)
-		if btn.text then UIStyle.ApplyFont(btn.text, 10) end
+		if btn.text then UIStyle.ApplyFont(btn.text, 11) end
 		btn:Hide()
 		topStripButtons[i] = btn
 	end
@@ -1235,7 +1237,7 @@ local function CreateTopStrip()
 
 	topOverlayBtn = UIStyle.CreateButton(topStrip, L["tp_overlay_btn"], 60, 18)
 	topOverlayBtn:SetPoint("RIGHT", -65, 0)
-	if topOverlayBtn.text then UIStyle.ApplyFont(topOverlayBtn.text, 10) end
+	if topOverlayBtn.text then UIStyle.ApplyFont(topOverlayBtn.text, 11) end
 	topOverlayBtn:SetScript("OnClick", function()
 		local cur = ShamanMate.db.profile.tpShowButtonOverlay ~= false
 		ShamanMate.db.profile.tpShowButtonOverlay = not cur
@@ -1245,7 +1247,7 @@ local function CreateTopStrip()
 
 	topGuideBtn = UIStyle.CreateButton(topStrip, L["tp_guide_expand"], 58, 18)
 	topGuideBtn:SetPoint("RIGHT", -4, 0)
-	if topGuideBtn.text then UIStyle.ApplyFont(topGuideBtn.text, 10) end
+	if topGuideBtn.text then UIStyle.ApplyFont(topGuideBtn.text, 11) end
 	topGuideBtn:SetScript("OnClick", function()
 		ShamanMate.db.profile.tpGuideCollapsed = not ShamanMate.db.profile.tpGuideCollapsed
 		TalentProfiler:RefreshGuideVisibility()
@@ -1400,7 +1402,7 @@ local function RefreshBuildButtons(buttons, keys, selectedKey, totalWidth)
 			bBtn:SetPoint("LEFT", leftPad + (i - 1) * (btnW + 4), 0)
 			if bBtn.text then
 				bBtn.text:SetText(b.shortLabel or b.spec or key)
-				UIStyle.ApplyFont(bBtn.text, 10)
+				UIStyle.ApplyFont(bBtn.text, 11)
 			end
 			bBtn:SetActiveState(key == selectedKey)
 			bBtn:SetScript("OnClick", function()
@@ -1433,6 +1435,16 @@ function TalentProfiler:RefreshGuideContent()
 	if not guideFrame then return end
 
 	local summary = self:GetLiveTalentSummary()
+	if summary == L["tp_unknown_spec"] and dockedParent and dockedParent:IsShown() then
+		local collected = CollectTalentButtons(dockedParent)
+		local totalPts = 0
+		for _, entry in ipairs(collected) do
+			totalPts = totalPts + (entry.curRank or 0)
+		end
+		if totalPts > 0 then
+			summary = L["tp_points_spent"] .. ": " .. totalPts
+		end
+	end
 	local unspent = GetUnspentPointsCount()
 	if guideLiveText then
 		local txt = "|cffc8c8d0" .. summary .. "|r"
@@ -1462,11 +1474,14 @@ local function PositionGuideNextTo(parentFrame)
 		guideFrame:SetHeight(math.max(460, math.min(600, parentH)))
 		local uiRight = UIParent:GetRight() or 1280
 		local frameRight = parentFrame:GetRight() or 0
+		local frameLeft = parentFrame:GetLeft() or 0
 		guideFrame:ClearAllPoints()
-		if (frameRight + 324) <= uiRight then
+		if (frameRight + 336) <= uiRight then
 			guideFrame:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 6, 0)
+		elseif frameLeft >= 326 then
+			guideFrame:SetPoint("TOPRIGHT", parentFrame, "TOPLEFT", -6, 0)
 		else
-			guideFrame:SetPoint("TOPRIGHT", parentFrame, "TOPRIGHT", -8, -56)
+			guideFrame:SetPoint("TOPRIGHT", parentFrame, "TOPRIGHT", -10, -64)
 		end
 	end
 end
