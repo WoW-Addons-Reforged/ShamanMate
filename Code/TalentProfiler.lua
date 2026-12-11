@@ -929,30 +929,59 @@ local function GetOrCreateButtonOverlay(btn)
 	local ov = buttonOverlays[btn]
 	if ov then return ov end
 
-	ov = CreateFrame("Frame", nil, btn, BackdropTemplateMixin and "BackdropTemplate" or nil)
-	ov:SetPoint("TOPLEFT", -2, 2)
-	ov:SetPoint("BOTTOMRIGHT", 2, -2)
+	ov = CreateFrame("Frame", nil, btn)
+	ov:SetAllPoints(btn)
 	ov:SetFrameLevel((btn:GetFrameLevel() or 1) + 8)
 	ov:EnableMouse(false)
 
-	if ov.SetBackdrop then
-		ov:SetBackdrop({
-			edgeFile = "Interface\\Buttons\\WHITE8X8",
-			edgeSize = 2,
-		})
-	end
+	-- Soft native Blizzard-style additive halo glow hugging the rounded talent button
+	local glow = ov:CreateTexture(nil, "OVERLAY")
+	glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	glow:SetBlendMode("ADD")
+	glow:SetPoint("CENTER", ov, "CENTER", 0, 0)
+	local bw, bh = btn:GetSize()
+	glow:SetSize((bw or 36) * 1.68, (bh or 36) * 1.68)
+	ov.glow = glow
 
+	-- Subtle inner highlight rim
+	local rim = ov:CreateTexture(nil, "ARTWORK")
+	rim:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+	rim:SetBlendMode("ADD")
+	rim:SetPoint("TOPLEFT", -2, 2)
+	rim:SetPoint("BOTTOMRIGHT", 2, -2)
+	rim:SetAlpha(0.35)
+	ov.rim = rim
+
+	-- Smooth pulse animation for talents still needing points
+	local pulse = glow:CreateAnimationGroup()
+	pulse:SetLooping("BOUNCE")
+	local a1 = pulse:CreateAnimation("Alpha")
+	a1:SetFromAlpha(0.45)
+	a1:SetToAlpha(0.95)
+	a1:SetDuration(0.95)
+	a1:SetSmoothing("IN_OUT")
+	ov.pulse = pulse
+
+	-- Sleek pill badge tucked neatly at the top-right corner (mirroring Blizzard's bottom-right rank badge)
 	local badge = CreateFrame("Frame", nil, ov, BackdropTemplateMixin and "BackdropTemplate" or nil)
-	badge:SetSize(26, 14)
-	badge:SetPoint("TOPLEFT", 1, -1)
+	badge:SetSize(24, 14)
+	badge:SetPoint("TOPRIGHT", ov, "TOPRIGHT", 5, 5)
+	badge:SetFrameLevel(ov:GetFrameLevel() + 2)
 	badge:EnableMouse(false)
-	UIStyle.ApplyBox(badge, { 0.05, 0.05, 0.07, 0.92 }, UIStyle.COLORS.gold)
+	UIStyle.ApplyBox(badge, { 0.05, 0.05, 0.07, 0.94 }, UIStyle.COLORS.goldMuted)
 	ov.badge = badge
 
 	local txt = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	txt:SetPoint("CENTER", 0, 0)
-	UIStyle.ApplyFont(txt, 10, "OUTLINE")
+	UIStyle.ApplyFont(txt, 9, "OUTLINE")
 	ov.text = txt
+
+	local check = badge:CreateTexture(nil, "OVERLAY")
+	check:SetSize(11, 11)
+	check:SetPoint("CENTER", 0, 0)
+	check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+	check:Hide()
+	ov.check = check
 
 	ov:Hide()
 	buttonOverlays[btn] = ov
@@ -1109,21 +1138,26 @@ function TalentProfiler:UpdateTalentOverlays()
 		if targetRank and targetRank > 0 then
 			local ov = GetOrCreateButtonOverlay(entry.btn)
 			local done = (entry.curRank or 0) >= targetRank
-			if ov.SetBackdropBorderColor then
-				if done then
-					ov:SetBackdropBorderColor(0.20, 0.95, 0.35, 0.95)
-				else
-					ov:SetBackdropBorderColor(1.00, 0.82, 0.00, 0.98)
-				end
-			end
 			if done then
-				UIStyle.ApplyBox(ov.badge, { 0.05, 0.16, 0.07, 0.94 }, { 0.20, 0.95, 0.35, 0.95 })
-				ov.text:SetTextColor(0.25, 1.0, 0.40)
-				ov.text:SetText("OK")
+				ov.glow:SetVertexColor(0.20, 0.92, 0.38, 0.70)
+				ov.rim:SetVertexColor(0.25, 0.95, 0.40)
+				ov.rim:SetAlpha(0.22)
+				if ov.pulse and ov.pulse:IsPlaying() then ov.pulse:Stop() end
+				ov.badge:SetSize(16, 15)
+				UIStyle.ApplyBox(ov.badge, { 0.04, 0.14, 0.06, 0.95 }, { 0.22, 0.85, 0.35, 0.90 })
+				ov.text:Hide()
+				ov.check:Show()
 			else
-				UIStyle.ApplyBox(ov.badge, { 0.08, 0.06, 0.02, 0.94 }, UIStyle.COLORS.gold)
-				ov.text:SetTextColor(1.0, 0.86, 0.15)
+				ov.glow:SetVertexColor(1.00, 0.80, 0.12, 0.90)
+				ov.rim:SetVertexColor(1.00, 0.84, 0.20)
+				ov.rim:SetAlpha(0.32)
+				if ov.pulse and not ov.pulse:IsPlaying() then ov.pulse:Play() end
+				ov.badge:SetSize(24, 14)
+				UIStyle.ApplyBox(ov.badge, { 0.07, 0.06, 0.03, 0.95 }, UIStyle.COLORS.goldMuted)
+				ov.check:Hide()
+				ov.text:SetTextColor(1.0, 0.88, 0.25)
 				ov.text:SetText((entry.curRank or 0) .. "/" .. targetRank)
+				ov.text:Show()
 			end
 			ov:Show()
 		end
@@ -1174,21 +1208,33 @@ local function CreateTopStrip()
 	if topStrip then return topStrip end
 
 	topStrip = CreateFrame("Frame", "ShamanMateTalentStrip", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-	topStrip:SetSize(430, 26)
+	topStrip:SetSize(458, 24)
 	topStrip:SetFrameStrata("HIGH")
-	UIStyle.ApplyBox(topStrip, UIStyle.COLORS.headerBg, UIStyle.COLORS.goldMuted)
+	UIStyle.ApplyBox(topStrip, { 0.06, 0.05, 0.04, 0.82 }, { 0.45, 0.36, 0.15, 0.70 })
 	topStrip:Hide()
 
+	local brandIcon = topStrip:CreateTexture(nil, "ARTWORK")
+	brandIcon:SetSize(16, 16)
+	brandIcon:SetPoint("LEFT", 5, 0)
+	brandIcon:SetTexture("Interface\\Icons\\Spell_Nature_StoneClawTotem")
+	local tc = UIStyle.GetTexCoords()
+	brandIcon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+
 	for i = 1, 4 do
-		local btn = UIStyle.CreateButton(topStrip, "", 72, 20)
-		btn:SetPoint("LEFT", 4 + (i - 1) * 74, 0)
+		local btn = UIStyle.CreateButton(topStrip, "", 72, 18)
+		btn:SetPoint("LEFT", 26 + (i - 1) * 74, 0)
 		if btn.text then UIStyle.ApplyFont(btn.text, 10) end
 		btn:Hide()
 		topStripButtons[i] = btn
 	end
 
-	topOverlayBtn = UIStyle.CreateButton(topStrip, L["tp_overlay_btn"], 62, 20)
-	topOverlayBtn:SetPoint("RIGHT", -68, 0)
+	local sep = topStrip:CreateTexture(nil, "ARTWORK")
+	sep:SetSize(1, 14)
+	sep:SetPoint("RIGHT", -129, 0)
+	sep:SetColorTexture(0.55, 0.45, 0.20, 0.55)
+
+	topOverlayBtn = UIStyle.CreateButton(topStrip, L["tp_overlay_btn"], 60, 18)
+	topOverlayBtn:SetPoint("RIGHT", -65, 0)
 	if topOverlayBtn.text then UIStyle.ApplyFont(topOverlayBtn.text, 10) end
 	topOverlayBtn:SetScript("OnClick", function()
 		local cur = ShamanMate.db.profile.tpShowButtonOverlay ~= false
@@ -1197,7 +1243,7 @@ local function CreateTopStrip()
 		TalentProfiler:RefreshGuideVisibility()
 	end)
 
-	topGuideBtn = UIStyle.CreateButton(topStrip, L["tp_guide_expand"], 60, 20)
+	topGuideBtn = UIStyle.CreateButton(topStrip, L["tp_guide_expand"], 58, 18)
 	topGuideBtn:SetPoint("RIGHT", -4, 0)
 	if topGuideBtn.text then UIStyle.ApplyFont(topGuideBtn.text, 10) end
 	topGuideBtn:SetScript("OnClick", function()
@@ -1343,6 +1389,7 @@ end
 local function RefreshBuildButtons(buttons, keys, selectedKey, totalWidth)
 	local count = math.min(#keys, 4)
 	local btnW = count > 0 and math.floor((totalWidth - ((count - 1) * 4)) / count) or 70
+	local leftPad = (buttons == topStripButtons) and 26 or 0
 	for i = 1, 4 do
 		local bBtn = buttons[i]
 		local key = keys[i]
@@ -1350,7 +1397,7 @@ local function RefreshBuildButtons(buttons, keys, selectedKey, totalWidth)
 			local b = TalentProfiler.BUILDS[key]
 			bBtn:SetWidth(btnW)
 			bBtn:ClearAllPoints()
-			bBtn:SetPoint("LEFT", (i - 1) * (btnW + 4) + (buttons == topStripButtons and 4 or 0), 0)
+			bBtn:SetPoint("LEFT", leftPad + (i - 1) * (btnW + 4), 0)
 			if bBtn.text then
 				bBtn.text:SetText(b.shortLabel or b.spec or key)
 				UIStyle.ApplyFont(bBtn.text, 10)
@@ -1408,7 +1455,7 @@ local function PositionGuideNextTo(parentFrame)
 	if not parentFrame then return end
 	if topStrip then
 		topStrip:ClearAllPoints()
-		topStrip:SetPoint("TOP", parentFrame, "TOP", 20, -27)
+		topStrip:SetPoint("TOP", parentFrame, "TOP", 26, -34)
 	end
 	if guideFrame then
 		local parentH = parentFrame:GetHeight() or 520
