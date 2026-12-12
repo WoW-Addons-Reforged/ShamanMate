@@ -1491,7 +1491,15 @@ function TalentProfiler:RefreshGuideVisibility()
 	local p = ShamanMate.db.profile
 	local allowedClass = ShamanMate:IsPlayerShaman() or not p.onlyShaman
 
-	if dockedParent and dockedParent:IsShown() and p.tpShowTalentGuide ~= false and allowedClass then
+	local talentsVisible = dockedParent and dockedParent:IsShown()
+	if talentsVisible and dockedParent.TalentsFrame and not dockedParent.TalentsFrame:IsShown() then
+		talentsVisible = false
+	end
+	if talentsVisible and dockedParent.SpellBookFrame and dockedParent.SpellBookFrame:IsShown() then
+		talentsVisible = false
+	end
+
+	if talentsVisible and p.tpShowTalentGuide ~= false and allowedClass then
 		CreateTopStrip()
 		CreateGuidePanel()
 		PositionGuideNextTo(dockedParent)
@@ -1538,6 +1546,34 @@ end
 local function HookTalentFrame(frame)
 	if not frame or hookedTalentFrames[frame] then return end
 	hookedTalentFrames[frame] = true
+
+	-- Combined PlayerSpellsFrame (Forever 16001 & Retail 11.x/12.x) holds both Spellbook and Talents:
+	-- hook TalentsFrame specifically so the strip & guide never appear over the Spellbook tab.
+	if frame.TalentsFrame and type(frame.TalentsFrame.HookScript) == "function" then
+		local tf = frame.TalentsFrame
+		tf:HookScript("OnShow", function()
+			dockedParent = frame
+			TalentProfiler:RefreshGuideVisibility()
+		end)
+		tf:HookScript("OnHide", function()
+			if dockedParent == frame then
+				TalentProfiler:RefreshGuideVisibility()
+			end
+		end)
+	end
+
+	if frame.SpellBookFrame and type(frame.SpellBookFrame.HookScript) == "function" then
+		frame.SpellBookFrame:HookScript("OnShow", function()
+			if dockedParent == frame then
+				TalentProfiler:RefreshGuideVisibility()
+			end
+		end)
+		frame.SpellBookFrame:HookScript("OnHide", function()
+			if dockedParent == frame then
+				TalentProfiler:RefreshGuideVisibility()
+			end
+		end)
+	end
 
 	frame:HookScript("OnShow", function(selfFrame)
 		dockedParent = selfFrame
